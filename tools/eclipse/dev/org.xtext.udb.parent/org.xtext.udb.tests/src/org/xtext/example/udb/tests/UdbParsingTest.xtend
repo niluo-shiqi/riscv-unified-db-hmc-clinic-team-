@@ -4,6 +4,7 @@
 package org.xtext.example.udb.tests
 
 import com.google.inject.Inject
+import org.eclipse.xtext.resource.XtextSyntaxDiagnostic
 import org.eclipse.xtext.testing.InjectWith
 import org.eclipse.xtext.testing.extensions.InjectionExtension
 import org.eclipse.xtext.testing.util.ParseHelper
@@ -20,9 +21,7 @@ class UdbParsingTest {
 	@Inject
 	ParseHelper<Model> parseHelper
 
-	@Test
-	def void parsesValidCSR() {
-		val result = parseHelper.parse('''
+	val validCsr = '''
 		$schema: "csr_schema.json#"
 		kind: csr
 		name: "vcsr"
@@ -56,7 +55,38 @@ class UdbParsingTest {
 		      return csr_value.VXSAT;
 		    "
 		    reset_value: UNDEFINED_LEGAL
-		''')
+		'''.toString
+
+	@Test
+	def void reportsMissingPrivMode() {
+		assertSingleError(validCsr.replace("priv_mode: U", ""), "Missing required field 'priv_mode'.")
+	}
+
+	@Test
+	def void reportsMissingCsrFieldsInGrammarOrder() {
+		val input = validCsr.replace("priv_mode: U", "")
+			.replace('long_name: "Vector Control and Status Register"', "")
+		assertSingleError(input, "Missing required fields 'long_name', 'priv_mode'.")
+	}
+
+	@Test
+	def void preservesSyntaxErrorForInvalidPrivMode() {
+		val result = parseHelper.parse(validCsr.replace("priv_mode: U", "priv_mode: INVALID"))
+		val errors = result.eResource.errors
+		Assertions.assertTrue(errors.head instanceof XtextSyntaxDiagnostic)
+		Assertions.assertFalse(errors.exists[message.startsWith("Missing required field")])
+	}
+
+	private def void assertSingleError(String input, String expected) {
+		val result = parseHelper.parse(input)
+		val errors = result.eResource.errors
+		Assertions.assertEquals(1, errors.size, errors.toString)
+		Assertions.assertEquals(expected, errors.head.message)
+	}
+
+	@Test
+	def void parsesValidCSR() {
+		val result = parseHelper.parse(validCsr)
 		Assertions.assertNotNull(result)
 		val errors = result.eResource.errors
 		Assertions.assertTrue(errors.isEmpty, '''Unexpected errors: «errors.join(", ")»''')
@@ -128,9 +158,7 @@ class UdbParsingTest {
 		Assertions.assertEquals("vxsat.VALUE[0]", satalias);
 	}
 
-	@Test
-	def void parsesValidExtension() {
-		val result = parseHelper.parse('''
+	val validExtension = '''
 		$schema: "ext_schema.json#"
 		kind: extension
 		name: "V"
@@ -147,7 +175,17 @@ class UdbParsingTest {
 		    allOf:
 		      - name: Zve64d
 		      - name: Zvl128b'
-		''')
+		'''.toString
+
+	@Test
+	def void reportsMissingVersions() {
+		val versions = validExtension.substring(validExtension.indexOf("versions:"), validExtension.indexOf("description:"))
+		assertSingleError(validExtension.replace(versions, ""), "Missing required field 'versions'.")
+	}
+
+	@Test
+	def void parsesValidExtension() {
+		val result = parseHelper.parse(validExtension)
 		Assertions.assertNotNull(result)
 		val errors = result.eResource.errors
 		Assertions.assertTrue(errors.isEmpty, '''Unexpected errors: «errors.join(", ")»''')

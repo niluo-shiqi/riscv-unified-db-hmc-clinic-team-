@@ -5,13 +5,19 @@ package org.xtext.example.udb;
 
 import org.eclipse.xtext.conversion.IValueConverterService;
 import org.eclipse.xtext.naming.IQualifiedNameProvider;
+import org.eclipse.xtext.parser.antlr.ISyntaxErrorMessageProvider;
 import org.xtext.example.udb.naming.UdbQualifiedNameProvider;
+import org.xtext.example.udb.parser.antlr.UdbSyntaxErrorMessageProvider;
 
 
 /**
  * Use this class to register components to be used at runtime / without the Equinox extension registry.
  */
 public class UdbRuntimeModule extends AbstractUdbRuntimeModule {
+
+	public Class<? extends ISyntaxErrorMessageProvider> bindISyntaxErrorMessageProvider() {
+		return UdbSyntaxErrorMessageProvider.class;
+	}
 
 	@Override
 	public Class<? extends IValueConverterService> bindIValueConverterService() {
